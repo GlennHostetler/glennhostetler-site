@@ -194,6 +194,19 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             cpu: json('0.25')
             memory: '0.5Gi'
           }
+          // For the /api/status endpoint. Neither value is a secret: the workspace ID only says
+          // which workspace to query, and the client ID only says which identity to sign in as.
+          // Access itself comes from the Log Analytics Reader role assignment above.
+          env: [
+            {
+              name: 'Status__WorkspaceId'
+              value: logs.properties.customerId
+            }
+            {
+              name: 'AZURE_CLIENT_ID'
+              value: identity.properties.clientId
+            }
+          ]
         }
       ]
       scale: {

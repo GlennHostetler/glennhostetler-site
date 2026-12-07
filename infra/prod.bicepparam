@@ -12,3 +12,6 @@ param customDomain = 'glennhostetler.com'
 //   step 2: true  = bind the hostname to that certificate (certificate shows Succeeded)
 // Leave this true from now on: with false, the next deploy would unbind the domain.
 param bindCustomDomain = true
+
+// Availability test: five regions, every five minutes, free "URL ping" kind.
+param enableAvailabilityTest = true

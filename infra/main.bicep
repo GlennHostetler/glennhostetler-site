@@ -18,6 +18,9 @@ param customDomain string = ''
 @description('Two-step switch. false: add the hostname unbound so Azure can issue its free certificate. true: bind the hostname to that certificate. Set true only after the certificate shows Succeeded.')
 param bindCustomDomain bool = false
 
+@description('Turn on the availability test: Azure checks the site from five regions every five minutes. Its response times feed the public status chart.')
+param enableAvailabilityTest bool = false
+
 var suffix = uniqueString(resourceGroup().id)
 
 // Name of the free managed certificate, and its resource ID (built as text so the app can refer to
@@ -29,6 +32,19 @@ var registryName = 'acr${workload}${suffix}'
 
 // Built-in Azure role: "AcrPull" (can pull images, nothing else).
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
+
+// Built-in Azure role: "Log Analytics Reader" (can run queries, cannot change anything or read keys).
+var logAnalyticsReaderRoleId = '73c42c96-874c-492b-b04d-ab87d138a893'
+
+// Where the availability test runs from, spread across the world so the response times differ.
+// Names are Azure's "population tags": West US, East US, West Europe, Southeast Asia, Australia East.
+var testLocations = [
+  'us-ca-sjc-azr'
+  'us-va-ash-azr'
+  'emea-nl-ams-azr'
+  'apac-sg-sin-azr'
+  'emea-au-syd-edge'
+]
 
 // ---------- Registry ----------
 resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
@@ -54,6 +70,47 @@ resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   }
 }
 
+// ---------- Application Insights ----------
+// Workspace-based: results are stored in the Log Analytics workspace above (table
+// AppAvailabilityResults), so there is no second data store and no second bill.
+resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
+  name: 'appi-${workload}-${environmentName}'
+  location: location
+  kind: 'web'
+  properties: {
+    Application_Type: 'web'
+    WorkspaceResourceId: logs.id
+    IngestionMode: 'LogAnalytics'
+  }
+}
+
+// Availability test, using the free "URL ping" kind (supported until September 2028; the newer
+// "standard" kind is billed per run). It targets the app's own Azure address, which works even
+// while the custom domain is switched off in DNS.
+var testName = 'webtest-home-${workload}-${environmentName}'
+resource availabilityTest 'Microsoft.Insights/webtests@2022-06-15' = if (enableAvailabilityTest) {
+  name: testName
+  location: location
+  kind: 'ping'
+  tags: {
+    // Required: links the test to the Application Insights resource.
+    'hidden-link:${appInsights.id}': 'Resource'
+  }
+  properties: {
+    SyntheticMonitorId: testName
+    Name: 'Home page'
+    Enabled: true
+    Kind: 'ping'
+    Frequency: 300
+    Timeout: 30
+    RetryEnabled: true
+    Locations: [for loc in testLocations: { Id: loc }]
+    Configuration: {
+      WebTest: '<WebTest Name="Home page" Enabled="True" Timeout="30" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010"><Items><Request Method="GET" Version="1.1" Url="https://${app.properties.configuration.ingress.fqdn}/" ThinkTime="0" Timeout="30" ParseDependentRequests="False" FollowRedirects="True" RecordResult="True" Cache="False" ResponseTimeGoal="0" Encoding="utf-8" ExpectedHttpStatusCode="200" IgnoreHttpStatusCode="False" /></Items></WebTest>'
+    }
+  }
+}
+
 // ---------- Identity, and permission to pull from the registry ----------
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: 'id-${workload}-${environmentName}'
@@ -65,6 +122,18 @@ resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(registry.id, identity.id, acrPullRoleId)
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', acrPullRoleId)
+    principalId: identity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// The app's identity may read (query) the logs, so the status page can fetch its numbers without
+// any key or connection string.
+resource logsReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: logs
+  name: guid(logs.id, identity.id, logAnalyticsReaderRoleId)
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', logAnalyticsReaderRoleId)
     principalId: identity.properties.principalId
     principalType: 'ServicePrincipal'
   }
@@ -156,4 +225,5 @@ resource managedCert 'Microsoft.App/managedEnvironments/managedCertificates@2024
 
 output registryName string = registry.name
 output registryLoginServer string = registry.properties.loginServer
+output appInsightsName string = appInsights.name
 output appUrl string = 'https://${app.properties.configuration.ingress.fqdn}'

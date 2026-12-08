@@ -82,22 +82,23 @@
 
     <section>
       <div class="wrap">
-        <h2>Live monitoring</h2>
+        <h2>Live monitoring of this web site</h2>
         <p class="lede">Azure checks this site every five minutes from five regions around the world. These are the real results, updated every few minutes.</p>
         <div class="status-panel" data-status-chart>
           <div class="status-tiles">
-            <div class="tile"><span class="tile-label">Uptime, last 30 days</span><span class="tile-value" data-uptime>—</span></div>
-            <div class="tile"><span class="tile-label">Typical response time, last 24 hours</span><span class="tile-value" data-median>—</span></div>
+            <div class="tile"><span class="tile-label">Uptime, last 30 days</span><span class="tile-value" data-uptime><span class="skeleton" aria-hidden="true"></span></span></div>
+            <div class="tile"><span class="tile-label">Typical response time, last 24 hours</span><span class="tile-value" data-median><span class="skeleton" aria-hidden="true"></span></span></div>
           </div>
           <h3 class="status-title">Average response time by test region, last 24 hours</h3>
           <ul class="status-legend" aria-label="Regions"></ul>
           <div class="status-chart">
-            <p class="status-message" role="status">Loading monitoring data&hellip;</p>
+            <p class="status-message status-loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading live results from Azure&hellip;</p>
+            <div class="skeleton status-skeleton-chart" aria-hidden="true"></div>
             <div class="status-plot" tabindex="0" aria-describedby="status-chart-help" hidden></div>
             <div class="status-tooltip" aria-live="polite" hidden></div>
           </div>
-          <p class="legend" id="status-chart-help">Point at the chart, or focus it and use the arrow keys, to read each half hour. Times are in your time zone. Distance shows up here: the regions farthest from the West US 3 data center take the longest. Last updated <span data-updated>—</span>.</p>
-          <details class="status-details">
+          <p class="legend" id="status-chart-help">Point at the chart, or focus it and use the arrow keys, to read each half hour. Times are in your time zone. Distance shows up here: the regions farthest from the West US 3 data center take the longest. Last updated <span data-updated>(loading)</span>.</p>
+          <details class="status-details" hidden>
             <summary>Show the numbers as a table</summary>
             <table class="status-table">
               <thead><tr><th scope="col">Region</th><th scope="col">Latest</th><th scope="col">Typical (median)</th><th scope="col">Slowest</th></tr></thead>
@@ -114,7 +115,7 @@
         <h2>The architecture</h2>
         <p class="lede">Solid outlines are deployed; dashed outlines are planned.</p>
         <div class="diagram light">
-          <a href="img/architecture.svg"><img src="img/architecture.svg" width="1879" height="986" alt="Architecture diagram. A developer's pull request is merged to main in a public GitHub repository, which starts a GitHub Actions pipeline. The pipeline signs in to Azure through Microsoft Entra ID with an OIDC token, builds the image in the dev Azure Container Registry, and deploys with Bicep to the dev resource group in Central US. After a reviewer approves, the same image is copied to the prod registry and deployed to the prod resource group in West US 3. Each resource group has a registry, a managed identity with pull access, a Container Apps environment running the app, and a Log Analytics workspace. Visitors reach the prod app over HTTPS through Cloudflare DNS with a free managed certificate. Application Insights and Key Vault are planned."></a>
+          <a href="img/architecture.svg"><img src="img/architecture.svg" width="1879" height="986" alt="Architecture diagram. A developer's pull request is merged to main in a public GitHub repository, which starts a GitHub Actions pipeline. The pipeline signs in to Azure through Microsoft Entra ID with an OIDC token, builds the image in the dev Azure Container Registry, and deploys with Bicep to the dev resource group in Central US. After a reviewer approves, the same image is copied to the prod registry and deployed to the prod resource group in West US 3. Each resource group has a registry, a managed identity with pull access, a Container Apps environment running the app, and a Log Analytics workspace. Visitors reach the prod app over HTTPS through Cloudflare DNS with a free managed certificate. Each resource group also has Application Insights, which stores its results in Log Analytics. In prod, its availability test pings the home page from five regions every five minutes, and the app's /api/status endpoint reads those results with its managed identity. Key Vault is planned."></a>
         </div>
         <p class="legend">Select the diagram to open it full size. The contact form and the assistant are separate add-ons, and the last pieces I plan to build. The assistant will only go live once spending limits are in place.</p>
       </div>
@@ -131,6 +132,7 @@
           <li><strong>Monitoring.</strong> You can't run what you can't see. Synthetic checks from several regions show what a visitor would actually experience, even when nobody is visiting.</li>
         </ul>
         <p>It's also my study project for Microsoft's AI-200 exam (Azure AI Cloud Developer): containers, data services, messaging, and security and monitoring are all on that list, and building something real is the best way I know to learn them.</p>
+        <p>Each of these choices is written up as a short Architecture Decision Record (ADR) in the site's public GitHub repository: the situation, the decision, and its consequences, good and bad. Writing a decision down at the time makes it much easier to revisit later, when the reasons are no longer fresh. <a href="https://github.com/GlennHostetler/glennhostetler-site/tree/main/docs/decisions">Read the decision records on GitHub</a>.</p>
         <p><a href="index.html">&larr; Back to the home page</a></p>
       </div>
     </section>

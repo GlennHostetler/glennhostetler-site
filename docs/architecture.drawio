@@ -88,13 +88,16 @@
           <mxGeometry x="450" y="440" width="64" height="64" as="geometry" />
         </mxCell>
         <mxCell id="planned" value="Planned" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#999999;dashed=1;verticalAlign=top;align=left;spacingLeft=10;fontSize=11;fontStyle=2;container=1;collapsible=0;" vertex="1" parent="rgprod">
-          <mxGeometry x="30" y="565" width="480" height="120" as="geometry" />
+          <mxGeometry x="270" y="565" width="240" height="120" as="geometry" />
         </mxCell>
-        <mxCell id="ai" value="Application Insights&lt;br&gt;KQL dashboard" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=11;image=img/lib/azure2/devops/Application_Insights.svg;verticalLabelPosition=bottom;verticalAlign=top;opacity=60;" vertex="1" parent="planned">
-          <mxGeometry x="100" y="25" width="48" height="48" as="geometry" />
+        <mxCell id="ai" value="Application Insights&lt;br&gt;availability test: 5 regions,&lt;br&gt;every 5 minutes" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=11;image=img/lib/azure2/devops/Application_Insights.svg;verticalLabelPosition=bottom;verticalAlign=top;" vertex="1" parent="rgprod">
+          <mxGeometry x="46" y="578" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="aiDev" value="Application Insights&lt;br&gt;(no availability test in dev)" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=11;image=img/lib/azure2/devops/Application_Insights.svg;verticalLabelPosition=bottom;verticalAlign=top;" vertex="1" parent="rgdev">
+          <mxGeometry x="446" y="578" width="48" height="48" as="geometry" />
         </mxCell>
         <mxCell id="kv" value="Key Vault&lt;br&gt;(only if a secret is ever needed)" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=11;image=img/lib/azure2/security/Key_Vaults.svg;verticalLabelPosition=bottom;verticalAlign=top;opacity=60;" vertex="1" parent="planned">
-          <mxGeometry x="320" y="25" width="48" height="48" as="geometry" />
+          <mxGeometry x="80" y="25" width="48" height="48" as="geometry" />
         </mxCell>
 
         <mxCell id="vis" value="Visitors" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=11;image=img/lib/azure2/identity/Users.svg;verticalLabelPosition=top;verticalAlign=bottom;" vertex="1" parent="1">
@@ -171,6 +174,24 @@
               <mxPoint x="1720" y="350" />
             </Array>
           </mxGeometry>
+        </mxCell>
+
+        <!-- Monitoring: Application Insights stores its results in Log Analytics; the app reads them for /api/status -->
+        <mxCell id="aiDevLog" value="results stored in" style="endArrow=classic;html=1;fontSize=10;dashed=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=1;entryDy=36;" edge="1" parent="1" source="aiDev" target="logDev">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="aiLog" value="results stored in" style="endArrow=classic;html=1;fontSize=10;dashed=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=1;entryDy=36;" edge="1" parent="1" source="ai" target="logProd">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ping" value="ping test of&lt;br&gt;the home page" style="endArrow=classic;html=1;fontSize=10;dashed=1;strokeColor=#107C10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0.46;entryY=1;" edge="1" parent="1" source="ai" target="caeProd">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1350" y="722" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="api" value="/api/status reads results&lt;br&gt;(managed identity, read-only)" style="endArrow=classic;html=1;fontSize=10;dashed=1;labelBackgroundColor=#FFFFFF;exitX=0.25;exitY=1;entryX=1;entryY=0;" edge="1" parent="1" source="appProd" target="logProd">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

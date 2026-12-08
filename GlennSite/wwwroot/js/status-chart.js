@@ -20,6 +20,8 @@
   var medianEl = root.querySelector('[data-median]');
   var tableBody = root.querySelector('.status-table tbody');
   var updatedEl = root.querySelector('[data-updated]');
+  var details = root.querySelector('.status-details');
+  var chartSkeleton = root.querySelector('.status-skeleton-chart');
 
   var data = null;
 
@@ -64,6 +66,13 @@
     message.textContent = text;
     message.hidden = false;
     plot.hidden = true;
+  }
+
+  // The page starts in a loading state (spinner, "Loading live results", shimmering placeholders)
+  // so a slow first answer doesn't look like missing data. This ends it, whatever the outcome.
+  function endLoading() {
+    message.classList.remove('status-loading');
+    if (chartSkeleton) chartSkeleton.hidden = true;
   }
 
   // ---------- Summary tiles, legend and table ----------
@@ -251,9 +260,12 @@
     if (!data) return;
     if (!data.regions.length) {
       renderSummary();
-      showMessage('No availability results yet. The first checks appear a few minutes after the test starts.');
+      if (details) details.hidden = true;
+      showMessage('No availability results in the last 24 hours. Azure runs these checks against the '
+        + 'production site only, and new results appear a few minutes after each check.');
       return;
     }
+    if (details) details.hidden = false;
     message.hidden = true;
     plot.hidden = false;
     renderSummary();
@@ -266,8 +278,13 @@
       var response = await fetch('/api/status');
       if (!response.ok) throw new Error('HTTP ' + response.status);
       data = await response.json();
+      endLoading();
       render();
     } catch (e) {
+      endLoading();
+      uptimeEl.textContent = '—';
+      medianEl.textContent = '—';
+      updatedEl.textContent = '—';
       showMessage('Monitoring data is unavailable right now. Please check back later.');
     }
   }

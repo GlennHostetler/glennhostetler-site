@@ -113,7 +113,7 @@
     <section>
       <div class="wrap">
         <h2>The architecture</h2>
-        <p class="lede">Solid outlines are deployed; dashed outlines are planned.</p>
+        <p class="lede">Everything drawn solid is deployed. The dashed box is planned, and dashed arrows are sign-ins, permissions, and DNS lookups.</p>
         <div class="diagram light">
           <a href="img/architecture.svg"><img src="img/architecture.svg" width="1879" height="986" alt="Architecture diagram. A developer's pull request is merged to main in a public GitHub repository, which starts a GitHub Actions pipeline. The pipeline signs in to Azure through Microsoft Entra ID with an OIDC token, builds the image in the dev Azure Container Registry, and deploys with Bicep to the dev resource group in Central US. After a reviewer approves, the same image is copied to the prod registry and deployed to the prod resource group in West US 3. Each resource group has a registry, a managed identity with pull access, a Container Apps environment running the app, and a Log Analytics workspace. Visitors reach the prod app over HTTPS through Cloudflare DNS with a free managed certificate. Each resource group also has Application Insights, which stores its results in Log Analytics. In prod, its availability test pings the home page from five regions every five minutes, and the app's /api/status endpoint reads those results with its managed identity. Key Vault is planned."></a>
         </div>

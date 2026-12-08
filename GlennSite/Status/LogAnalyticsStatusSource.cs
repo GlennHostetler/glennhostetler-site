@@ -45,13 +45,19 @@ AppAvailabilityResults
 
         public async Task<StatusReport> GetReportAsync(CancellationToken cancellationToken)
         {
-            var latency = await _client.QueryWorkspaceAsync(
+            // Start both queries before awaiting either, so they run at the same time and the
+            // first (uncached) request waits for the slower query rather than for both in turn.
+            var latencyTask = _client.QueryWorkspaceAsync(
                 _workspaceId, LatencyQuery, new LogsQueryTimeRange(TimeSpan.FromHours(WindowHours)),
                 cancellationToken: cancellationToken);
 
-            var uptime = await _client.QueryWorkspaceAsync(
+            var uptimeTask = _client.QueryWorkspaceAsync(
                 _workspaceId, UptimeQuery, new LogsQueryTimeRange(TimeSpan.FromDays(30)),
                 cancellationToken: cancellationToken);
+
+            await Task.WhenAll(latencyTask, uptimeTask);
+            var latency = await latencyTask;
+            var uptime = await uptimeTask;
 
             var regions = latency.Value.Table.Rows
                 .GroupBy(row => row.GetString("Location") ?? "Unknown")

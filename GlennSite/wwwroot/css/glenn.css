@@ -256,7 +256,8 @@ section.alt .card { background: var(--bg); }
 .roles summary:hover { background: var(--surface); }
 .role-body { padding: 4px 0 18px 28px; color: var(--muted); }
 .role-body p { margin: 0 0 10px; }
-.role-body ul { margin: 0 0 6px; padding-left: 20px; }
+.role-body ul { list-style: disc; margin: 0 0 6px; padding-left: 20px; }
+.role-body li::marker { color: var(--accent-bright); }
 .role-body li, .role-body li:last-child { margin-bottom: 6px; display: list-item; border: 0; padding: 0; }
 .role-note { font-size: .92rem; color: var(--muted); margin-top: 12px; }
 .plain-role { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 14px 0 14px 28px; border-top: 1px solid var(--border); }
@@ -292,6 +293,29 @@ section.alt .card { background: var(--bg); }
 .status-plot .crosshair { stroke: var(--muted); stroke-width: 1; }
 .status-plot .dot { stroke: var(--surface); stroke-width: 2; }
 .status-message { color: var(--muted); margin: 24px 0; }
+
+/* Loading state: a small spinner beside the message, and shimmering placeholders in the tiles
+   and chart area, so it's clear the numbers are on their way rather than missing. */
+.status-loading { display: flex; align-items: center; gap: 10px; }
+.spinner {
+  width: 16px; height: 16px; flex: none; border-radius: 50%;
+  border: 2px solid var(--border); border-top-color: var(--accent-bright);
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.skeleton {
+  display: block; border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite;
+}
+.tile-value .skeleton { width: 5.5em; height: .9em; margin: .2em 0 .1em; }
+.status-skeleton-chart { height: 220px; margin-bottom: 4px; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+html:not(.js) .skeleton, html:not(.js) .status-loading, .skeleton[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation-duration: 2.4s; }
+  .skeleton { animation: none; }
+}
 .status-tooltip {
   position: absolute; pointer-events: none; z-index: 2; min-width: 170px;
   background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;

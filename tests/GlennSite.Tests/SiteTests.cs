@@ -105,6 +105,17 @@ public class SiteTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.True(missing.Count == 0, $"Broken links on {page}: " + string.Join(", ", missing));
     }
 
+    [Fact]
+    public async Task How_this_site_works_has_the_monitoring_chart()
+    {
+        var html = await _client.GetStringAsync("/how-this-site-works.html");
+
+        Assert.Contains("data-status-chart", html);
+        Assert.Contains("js/status-chart.js", html);
+        // A table view of the same numbers, for screen readers and anyone who prefers it.
+        Assert.Contains("class=\"status-table\"", html);
+    }
+
     // External links, mail links, and in-page anchors are not checked here.
     private static bool IsLocal(string value) =>
         !value.StartsWith("#")

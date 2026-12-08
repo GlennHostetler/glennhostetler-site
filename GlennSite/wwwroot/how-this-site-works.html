@@ -68,8 +68,8 @@
             <p>GitHub Actions builds the image once, deploys it to dev automatically, then waits for my approval before promoting the same image to prod. Pull requests are required for main, and Dependabot keeps dependencies current.</p></li>
           <li><span class="status done">Done</span><strong>No stored passwords.</strong>
             <p>The pipeline signs in to Azure with short-lived OIDC tokens, and the app pulls its image with a managed identity that can only read from the registry.</p></li>
-          <li><span class="status next">Next</span><strong>Monitoring.</strong>
-            <p>Application Insights with a KQL dashboard for availability, errors, and performance. Logs already flow to Log Analytics.</p></li>
+          <li><span class="status done">Done</span><strong>Monitoring you can see.</strong>
+            <p>Application Insights checks the site from five regions around the world every five minutes. The live chart below reads those results through a small API that signs in with a managed identity, so no keys reach the browser.</p></li>
           <li><span class="status later">Later</span><strong>Key Vault.</strong>
             <p>Only if the site ever needs a secret. Today there are none to store.</p></li>
           <li><span class="status later">Later</span><strong>A real contact form.</strong>
@@ -77,6 +77,35 @@
           <li><span class="status later">Later</span><strong>An "Ask Glenn" assistant.</strong>
             <p>A chat box that answers questions about my experience using vector search over my resume and project write-ups, with Redis for caching and rate limits and a firm spending cap.</p></li>
         </ul>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>Live monitoring</h2>
+        <p class="lede">Azure checks this site every five minutes from five regions around the world. These are the real results, updated every few minutes.</p>
+        <div class="status-panel" data-status-chart>
+          <div class="status-tiles">
+            <div class="tile"><span class="tile-label">Uptime, last 30 days</span><span class="tile-value" data-uptime>—</span></div>
+            <div class="tile"><span class="tile-label">Typical response time, last 24 hours</span><span class="tile-value" data-median>—</span></div>
+          </div>
+          <h3 class="status-title">Average response time by test region, last 24 hours</h3>
+          <ul class="status-legend" aria-label="Regions"></ul>
+          <div class="status-chart">
+            <p class="status-message" role="status">Loading monitoring data&hellip;</p>
+            <div class="status-plot" tabindex="0" aria-describedby="status-chart-help" hidden></div>
+            <div class="status-tooltip" aria-live="polite" hidden></div>
+          </div>
+          <p class="legend" id="status-chart-help">Point at the chart, or focus it and use the arrow keys, to read each half hour. Times are in your time zone. Distance shows up here: the regions farthest from the West US 3 data center take the longest. Last updated <span data-updated>—</span>.</p>
+          <details class="status-details">
+            <summary>Show the numbers as a table</summary>
+            <table class="status-table">
+              <thead><tr><th scope="col">Region</th><th scope="col">Latest</th><th scope="col">Typical (median)</th><th scope="col">Slowest</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </details>
+          <noscript><p class="legend">The live chart needs JavaScript. The raw numbers are at <code>/api/status</code>.</p></noscript>
+        </div>
       </div>
     </section>
 
@@ -99,7 +128,7 @@
           <li><strong>Bicep for everything.</strong> If it isn't in code, it can't be reviewed, repeated, or safely deleted.</li>
           <li><strong>Approval before prod.</strong> The same image that passed in dev is promoted, never rebuilt, and a human approves the step. It's the same habit I use at work.</li>
           <li><strong>Managed identity, not passwords.</strong> The fewer secrets there are, the fewer can leak.</li>
-          <li><strong>Monitoring.</strong> You can't run what you can't see, so logs are collected already and a dashboard is next.</li>
+          <li><strong>Monitoring.</strong> You can't run what you can't see. Synthetic checks from several regions show what a visitor would actually experience, even when nobody is visiting.</li>
         </ul>
         <p>It's also my study project for Microsoft's AI-200 exam (Azure AI Cloud Developer): containers, data services, messaging, and security and monitoring are all on that list, and building something real is the best way I know to learn them.</p>
         <p><a href="index.html">&larr; Back to the home page</a></p>
@@ -115,5 +144,6 @@
   </footer>
 
   <script src="js/glenn.js"></script>
+  <script src="js/status-chart.js"></script>
 </body>
 </html>

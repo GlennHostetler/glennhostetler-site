@@ -23,6 +23,7 @@ Short notes, one per decision, in the style of arc42 section 9. Each says what w
 | [0006](decisions/0006-dns-only-cloudflare.md) | Cloudflare DNS only (no proxy), with an Azure managed certificate |
 | [0007](decisions/0007-regions.md) | Dev in Central US, prod in West US 3 |
 | [0008](decisions/0008-documentation-standards.md) | Documentation standards: Diátaxis, C4, and a slice of arc42 (explains what they are) |
+| [0009](decisions/0009-public-monitoring-chart.md) | A public monitoring chart from availability tests (not visitor counts) |
 
 ## Keeping this public-safe
 

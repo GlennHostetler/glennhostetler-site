@@ -19,6 +19,12 @@ updates:
     schedule:
       interval: weekly
 
+  # NuGet packages for the browser smoke tests
+  - package-ecosystem: nuget
+    directory: /tests/GlennSite.SmokeTests
+    schedule:
+      interval: weekly
+
   # Base images in the Dockerfile (.NET SDK and runtime)
   - package-ecosystem: docker
     directory: /GlennSite

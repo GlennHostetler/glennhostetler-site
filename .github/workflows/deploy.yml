@@ -54,11 +54,21 @@ jobs:
             --parameters infra/dev.bicepparam \
             --output none
 
+      # Drive the deployed site in a real browser (tests/GlennSite.SmokeTests).
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the smoke tests and install the browser
+        run: |
+          dotnet build tests/GlennSite.SmokeTests --configuration Release
+          pwsh tests/GlennSite.SmokeTests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+
       - name: Smoke test
         run: |
-          URL=$(az deployment group show --resource-group "$RG" --name "$DEPLOY_NAME" --query properties.outputs.appUrl.value --output tsv)
-          echo "Testing $URL"
-          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors "$URL" > /dev/null
+          export SITE_URL=$(az deployment group show --resource-group "$RG" --name "$DEPLOY_NAME" --query properties.outputs.appUrl.value --output tsv)
+          echo "Testing $SITE_URL"
+          dotnet test tests/GlennSite.SmokeTests --configuration Release --no-build
 
   prod:
     needs: dev                 # only starts after dev succeeded
@@ -104,8 +114,18 @@ jobs:
             --parameters infra/prod.bicepparam \
             --output none
 
+      # Drive the deployed site in a real browser (tests/GlennSite.SmokeTests).
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the smoke tests and install the browser
+        run: |
+          dotnet build tests/GlennSite.SmokeTests --configuration Release
+          pwsh tests/GlennSite.SmokeTests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+
       - name: Smoke test
         run: |
-          URL=$(az deployment group show --resource-group "$RG" --name "$DEPLOY_NAME" --query properties.outputs.appUrl.value --output tsv)
-          echo "Testing $URL"
-          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors "$URL" > /dev/null
+          export SITE_URL=$(az deployment group show --resource-group "$RG" --name "$DEPLOY_NAME" --query properties.outputs.appUrl.value --output tsv)
+          echo "Testing $SITE_URL"
+          dotnet test tests/GlennSite.SmokeTests --configuration Release --no-build

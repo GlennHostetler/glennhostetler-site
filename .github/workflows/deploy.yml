@@ -7,7 +7,13 @@ on:
       - 'GlennSite/**'
       - 'infra/**'
       - '.github/workflows/deploy.yml'
+      - '.github/scripts/**'
   workflow_dispatch:
+    inputs:
+      rollback_drill:
+        description: 'Fail the dev smoke test on purpose, to prove that rollback works'
+        type: boolean
+        default: false
 
 # Least privilege: the workflow can read the repo and ask GitHub for an OIDC token, nothing else.
 permissions:
@@ -43,18 +49,8 @@ jobs:
       - name: Build the image in Azure Container Registry
         run: az acr build --registry "$ACR" --image "glennsite:${IMAGE_TAG}" ./GlennSite
 
-      # --output none: do not print the deployment's JSON summary (it contains resource IDs) into the log.
-      - name: Deploy infrastructure and app with Bicep
-        run: |
-          export IMAGE="${ACR}.azurecr.io/glennsite:${IMAGE_TAG}"
-          export TARGET_PORT=8080
-          az deployment group create \
-            --resource-group "$RG" \
-            --name "$DEPLOY_NAME" \
-            --parameters infra/dev.bicepparam \
-            --output none
-
-      # Drive the deployed site in a real browser (tests/GlennSite.SmokeTests).
+      # The smoke tests are prepared BEFORE deploying, so a failure to build them or to download
+      # the browser stops the run without touching the site (and without a pointless rollback).
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
@@ -64,11 +60,45 @@ jobs:
           dotnet build tests/GlennSite.SmokeTests --configuration Release
           pwsh tests/GlennSite.SmokeTests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
 
-      - name: Smoke test
+      # What is running now is what we return to if this release fails. Empty on a first deployment.
+      - name: Note the running image
         run: |
+          IMAGE_NOW=$(az containerapp list --resource-group "$RG" --query "[?name=='ca-glennsite-dev'].properties.template.containers[0].image | [0]" --output tsv)
+          echo "PREVIOUS_IMAGE=$IMAGE_NOW" >> "$GITHUB_ENV"
+          echo "Running now: ${IMAGE_NOW##*/}"
+
+      # --output none: do not print the deployment's JSON summary (it contains resource IDs) into the log.
+      - name: Deploy infrastructure and app with Bicep
+        id: deploy
+        run: |
+          export IMAGE="${ACR}.azurecr.io/glennsite:${IMAGE_TAG}"
+          export TARGET_PORT=8080
+          az deployment group create \
+            --resource-group "$RG" \
+            --name "$DEPLOY_NAME" \
+            --parameters infra/dev.bicepparam \
+            --output none
+
+      - name: Smoke test
+        id: smoke
+        env:
+          DRILL: ${{ inputs.rollback_drill }}
+        run: |
+          if [ "$DRILL" = "true" ]; then
+            echo "Rollback drill: failing on purpose."
+            exit 1
+          fi
           export SITE_URL=$(az deployment group show --resource-group "$RG" --name "$DEPLOY_NAME" --query properties.outputs.appUrl.value --output tsv)
           echo "Testing $SITE_URL"
           dotnet test tests/GlennSite.SmokeTests --configuration Release --no-build
+
+      # Runs only if the deployment or the smoke test failed. The run still ends red.
+      - name: Roll back to the previous release
+        if: failure() && (steps.deploy.conclusion == 'failure' || steps.smoke.conclusion == 'failure') && env.PREVIOUS_IMAGE != ''
+        env:
+          ROLLBACK_NAME: rollback-dev-${{ github.run_number }}-${{ github.run_attempt }}
+          PARAMS: infra/dev.bicepparam
+        run: bash .github/scripts/rollback.sh
 
   prod:
     needs: dev                 # only starts after dev succeeded
@@ -104,17 +134,8 @@ jobs:
             --force \
             --output none
 
-      - name: Deploy infrastructure and app with Bicep
-        run: |
-          export IMAGE="${PROD_ACR}.azurecr.io/glennsite:${IMAGE_TAG}"
-          export TARGET_PORT=8080
-          az deployment group create \
-            --resource-group "$RG" \
-            --name "$DEPLOY_NAME" \
-            --parameters infra/prod.bicepparam \
-            --output none
-
-      # Drive the deployed site in a real browser (tests/GlennSite.SmokeTests).
+      # The smoke tests are prepared BEFORE deploying, so a failure to build them or to download
+      # the browser stops the run without touching the site (and without a pointless rollback).
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
@@ -124,8 +145,35 @@ jobs:
           dotnet build tests/GlennSite.SmokeTests --configuration Release
           pwsh tests/GlennSite.SmokeTests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
 
+      # What is running now is what we return to if this release fails. Empty on a first deployment.
+      - name: Note the running image
+        run: |
+          IMAGE_NOW=$(az containerapp list --resource-group "$RG" --query "[?name=='ca-glennsite-prod'].properties.template.containers[0].image | [0]" --output tsv)
+          echo "PREVIOUS_IMAGE=$IMAGE_NOW" >> "$GITHUB_ENV"
+          echo "Running now: ${IMAGE_NOW##*/}"
+
+      - name: Deploy infrastructure and app with Bicep
+        id: deploy
+        run: |
+          export IMAGE="${PROD_ACR}.azurecr.io/glennsite:${IMAGE_TAG}"
+          export TARGET_PORT=8080
+          az deployment group create \
+            --resource-group "$RG" \
+            --name "$DEPLOY_NAME" \
+            --parameters infra/prod.bicepparam \
+            --output none
+
       - name: Smoke test
+        id: smoke
         run: |
           export SITE_URL=$(az deployment group show --resource-group "$RG" --name "$DEPLOY_NAME" --query properties.outputs.appUrl.value --output tsv)
           echo "Testing $SITE_URL"
           dotnet test tests/GlennSite.SmokeTests --configuration Release --no-build
+
+      # Runs only if the deployment or the smoke test failed. The run still ends red.
+      - name: Roll back to the previous release
+        if: failure() && (steps.deploy.conclusion == 'failure' || steps.smoke.conclusion == 'failure') && env.PREVIOUS_IMAGE != ''
+        env:
+          ROLLBACK_NAME: rollback-prod-${{ github.run_number }}-${{ github.run_attempt }}
+          PARAMS: infra/prod.bicepparam
+        run: bash .github/scripts/rollback.sh

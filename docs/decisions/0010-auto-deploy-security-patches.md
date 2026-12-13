@@ -1,6 +1,6 @@
 # 0010: Deploy narrow, low-risk security patches to prod without approval
 
-Status: proposed
+Status: accepted (not yet implemented)
 
 ## Context
 Every prod release waits for my approval. That is good practice, but it also means a known, fixable vulnerability stays in prod until I get to it, while attackers move faster than they used to.
@@ -10,11 +10,12 @@ Change management usually has a place for this: a pre-approved "standard change"
 ## Decision
 A release may reach prod without approval only if **plain pipeline rules**, not a person's or an AI's judgment, show that it qualifies.
 
-**First stage: rebuild only.** When the image running in prod has a high or critical vulnerability with a fix available, the pipeline rebuilds the *same commit*. The Dockerfile installs Ubuntu's security fixes during the build, so no file in the repository changes.
+Two kinds of change qualify:
 
-**Second stage, decided after the first has run for a while:** patch-level dependency updates from Dependabot that change only version numbers.
+- **Rebuild only.** When the image running in prod has a high or critical vulnerability with a fix available, the pipeline rebuilds the *same commit*. The Dockerfile installs Ubuntu's security fixes during the build, so no file in the repository changes. These ship with no waiting period.
+- **Patch-level NuGet updates** from Dependabot that change only version numbers in project files. Including them is worth it for a project this small, where each one is easy to undo.
 
-Everything else still needs my approval, including minor and major updates, any change to application code, Bicep, workflows or the Dockerfile, and anything written by an AI agent.
+Everything else still needs my approval, including minor and major updates, GitHub Actions updates (they change workflow files), any change to application code, Bicep, workflows or the Dockerfile, and anything written by an AI agent.
 
 A qualifying release must:
 1. pass the tests, and pass the Trivy gate on the exact image that will be deployed;
@@ -26,6 +27,8 @@ It happens at most once a day, and one repository setting switches it off.
 For ordinary version updates, Dependabot waits a few days after a release (`cooldown`) so that a bad or malicious one has time to be noticed. Security updates are not delayed by that setting.
 
 ## Consequences
+- Dependency patches bring in other people's new code with nobody reading it first. The waiting period, the tests and rollback reduce that risk; they don't remove it.
+- Dependabot pull requests have to merge themselves once the required checks pass. A merge made with the pipeline's built-in token does not start other workflows, so the deployment has to be started explicitly.
 - A fixable operating system vulnerability can be gone from prod within about a day without me.
 - Approval moves from each release to the rules. Anyone who can change the workflow on `main` can change what ships unapproved, so workflow changes never qualify and still arrive by pull request.
 - It needs a second prod environment in GitHub without required reviewers, limited to `main`, with its own federated credential in Entra.

@@ -24,6 +24,7 @@ Short notes, one per decision, in the style of arc42 section 9. Each says what w
 | [0007](decisions/0007-regions.md) | Dev in Central US, prod in West US 3 |
 | [0008](decisions/0008-documentation-standards.md) | Documentation standards: Diátaxis, C4, and a slice of arc42 (explains what they are) |
 | [0009](decisions/0009-public-monitoring-chart.md) | A public monitoring chart from availability tests (not visitor counts) |
+| [0010](decisions/0010-auto-deploy-security-patches.md) | Deploy narrow, low-risk security patches without approval (proposed) |
 
 ## Keeping this public-safe
 

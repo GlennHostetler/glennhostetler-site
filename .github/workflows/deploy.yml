@@ -29,6 +29,8 @@ jobs:
   dev:
     runs-on: ubuntu-latest
     environment: dev
+    outputs:                   # read by the notify job
+      rollback: ${{ steps.rollback.outcome }}
     env:
       RG: rg-glennsite-dev
       IMAGE_TAG: ${{ github.sha }}
@@ -94,6 +96,7 @@ jobs:
 
       # Runs only if the deployment or the smoke test failed. The run still ends red.
       - name: Roll back to the previous release
+        id: rollback
         if: failure() && (steps.deploy.conclusion == 'failure' || steps.smoke.conclusion == 'failure') && env.PREVIOUS_IMAGE != ''
         env:
           ROLLBACK_NAME: rollback-dev-${{ github.run_number }}-${{ github.run_attempt }}
@@ -104,6 +107,9 @@ jobs:
     needs: dev                 # only starts after dev succeeded
     runs-on: ubuntu-latest
     environment: prod          # required reviewers on this environment pause the run here
+    outputs:                   # read by the notify job
+      rollback: ${{ steps.rollback.outcome }}
+      previous: ${{ steps.running.outputs.sha }}
     env:
       DEV_RG: rg-glennsite-dev
       RG: rg-glennsite-prod
@@ -147,10 +153,12 @@ jobs:
 
       # What is running now is what we return to if this release fails. Empty on a first deployment.
       - name: Note the running image
+        id: running
         run: |
           IMAGE_NOW=$(az containerapp list --resource-group "$RG" --query "[?name=='ca-glennsite-prod'].properties.template.containers[0].image | [0]" --output tsv)
           echo "PREVIOUS_IMAGE=$IMAGE_NOW" >> "$GITHUB_ENV"
           echo "Running now: ${IMAGE_NOW##*/}"
+          echo "sha=${IMAGE_NOW##*:}" >> "$GITHUB_OUTPUT"
 
       - name: Deploy infrastructure and app with Bicep
         id: deploy
@@ -172,8 +180,36 @@ jobs:
 
       # Runs only if the deployment or the smoke test failed. The run still ends red.
       - name: Roll back to the previous release
+        id: rollback
         if: failure() && (steps.deploy.conclusion == 'failure' || steps.smoke.conclusion == 'failure') && env.PREVIOUS_IMAGE != ''
         env:
           ROLLBACK_NAME: rollback-prod-${{ github.run_number }}-${{ github.run_attempt }}
           PARAMS: infra/prod.bicepparam
         run: bash .github/scripts/rollback.sh
+
+  # Says what shipped, or what failed. A separate job so that only it may write to issues;
+  # the deploy jobs, which can sign in to Azure, keep their narrower permissions.
+  notify:
+    needs: [dev, prod]
+    if: ${{ !cancelled() }}    # run after success AND after failure
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Post to the deployment log
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          DEV_RESULT: ${{ needs.dev.result }}
+          PROD_RESULT: ${{ needs.prod.result }}
+          DEV_ROLLBACK: ${{ needs.dev.outputs.rollback }}
+          PROD_ROLLBACK: ${{ needs.prod.outputs.rollback }}
+          PROD_PREVIOUS: ${{ needs.prod.outputs.previous }}
+          DRILL: ${{ inputs.rollback_drill }}
+        run: bash .github/scripts/notify.sh

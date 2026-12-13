@@ -24,6 +24,12 @@ RUN dotnet publish -c Release -o /app/publish --no-restore /p:UseAppHost=false
 # ---------- Stage 2: run ----------
 # The ASP.NET runtime image is small: just enough to run the published site.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+
+# Install Ubuntu security fixes that Microsoft has not yet rebuilt into the base image.
+# This needs root, so it comes before the USER line below. The package lists are deleted
+# afterwards to keep the image small.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Bring in the published output from the build stage; nothing else comes along.

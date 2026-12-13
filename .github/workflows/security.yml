@@ -1,0 +1,87 @@
+name: security
+
+# Two scanners with different jobs:
+#   Trivy  checks what we ship that other people wrote (OS packages and .NET libraries in the image).
+#   CodeQL checks what we wrote (C#, JavaScript and the workflow files).
+# Kept apart from ci.yml because it also runs on main and on a timer: a new vulnerability can be
+# published for code and images that have not changed. No "paths" filter, so these jobs can later
+# become required checks.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 9 * * *'   # daily, 09:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trivy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write   # upload results to the repository's Security tab
+    steps:
+      - uses: actions/checkout@v7
+
+      # Built on the runner only to be scanned; nothing is pushed and no Azure sign-in is needed.
+      - name: Build the image
+        run: docker build --pull --tag glennsite:scan ./GlennSite
+
+      # Third-party action pinned to a commit, not a tag: in March 2026 this action's tags were
+      # moved to credential-stealing code (GHSA-69fq-xp46-6x23). A commit ID cannot be moved.
+      # "version" pins the scanner itself; Dependabot does not update it, so bump it by hand.
+      - name: Scan the image (report everything)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          image-ref: glennsite:scan
+          scanners: vuln
+          format: sarif
+          output: trivy.sarif
+
+      - name: Send the results to the Security tab
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy.sarif
+          category: trivy-image
+
+      # The gate: fail only for serious problems that have a fix available, so every failure is
+      # something we can act on.
+      - name: Fail on fixable high or critical vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: true   # installed by the first scan
+          image-ref: glennsite:scan
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: '1'
+
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [csharp, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none   # analyse the source directly, no compile step
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}

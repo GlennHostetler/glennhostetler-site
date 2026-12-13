@@ -28,6 +28,10 @@ jobs:
       - name: Build and test
         run: dotnet test GlennSite.sln --configuration Release
 
+      # The smoke tests need a deployed site, so CI only checks that they still compile.
+      - name: Build the smoke tests
+        run: dotnet build tests/GlennSite.SmokeTests --configuration Release
+
   bicep:
     runs-on: ubuntu-latest
     steps:
